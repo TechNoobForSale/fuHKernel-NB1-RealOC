@@ -2276,6 +2276,17 @@ static int cprh_kbss_populate_opp_table(struct cpr3_controller *ctrl)
 			 */
 			continue;
 		}
+		if (i > 0 && corner->proc_freq == vreg->corner[i - 1].proc_freq) {
+			/*
+			 * Overclock corners reuse the frequency of the highest
+			 * stock corner so that stock voltage interpolation is
+			 * unchanged.  The OPP table holds one entry per
+			 * frequency; keep the lowest corner for it.
+			 */
+			cpr3_debug(ctrl, "corner %d shares %u Hz with corner %d, no OPP added\n",
+				   i + 1, corner->proc_freq, i);
+			continue;
+		}
 		rc = dev_pm_opp_add(dev, corner->proc_freq, i + 1);
 		if (rc) {
 			cpr3_err(ctrl, "could not add OPP for corner %d with frequency %u MHz, rc=%d\n",

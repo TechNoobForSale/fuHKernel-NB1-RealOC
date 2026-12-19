@@ -157,6 +157,12 @@ static unsigned int msm_cpufreq_get_freq(unsigned int cpu)
 	return clk_get_rate(cpu_clk[cpu]) / 1000;
 }
 
+/* Stock MSM8998 (NB1, speed bin 2) maximums applied at boot. 0 = no cap. */
+static unsigned int boot_max_little = 1900800;
+module_param(boot_max_little, uint, 0644);
+static unsigned int boot_max_big = 2361600;
+module_param(boot_max_big, uint, 0644);
+
 static int msm_cpufreq_init(struct cpufreq_policy *policy)
 {
 	int cur_freq;
@@ -180,6 +186,22 @@ static int msm_cpufreq_init(struct cpufreq_policy *policy)
 	if (ret) {
 		pr_err("cpufreq: failed to get policy min/max\n");
 		return ret;
+	}
+
+	/*
+	 * Boot at stock maximums: the overclocked steps stay available in
+	 * scaling_available_frequencies but are only used once userspace
+	 * (e.g. a kernel manager) raises scaling_max_freq.
+	 */
+	{
+		unsigned int cap = (policy->cpu < 4) ? boot_max_little :
+						       boot_max_big;
+
+		if (cap && policy->max > cap) {
+			policy->max = cap;
+			pr_info("cpufreq: cpu%d boot max capped to %u kHz\n",
+				policy->cpu, cap);
+		}
 	}
 
 	cur_freq = clk_get_rate(cpu_clk[policy->cpu])/1000;
